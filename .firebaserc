@@ -1,5 +1,7 @@
-﻿{
+{
   "projects": {
     "default": "agromarket-firebase-fecb8"
-  }
+  },
+  "targets": {},
+  "etags": {}
 }

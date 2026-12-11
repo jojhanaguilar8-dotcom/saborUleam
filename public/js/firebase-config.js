@@ -4,9 +4,9 @@ const firebaseConfig = {
   projectId: "agromarket-firebase-fecb8",
   storageBucket: "agromarket-firebase-fecb8.firebasestorage.app",
   messagingSenderId: "386570757542",
-  appId: "1:386570757542:web:695419d3a17d86cf7f1b67"
+  appId: "1:386570757542:web:695419d3a17d86cf7f1b67",
+  measurementId: "G-PK05859S84"
 };
-
 if (!firebase.apps.length) {
   firebase.initializeApp(firebaseConfig);
 }
