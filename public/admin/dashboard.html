@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel Admin - Sabor ULEAM</title>
+<link rel="stylesheet" href="/css/style.css?v=120">
+</head>
+<body>
+<nav class="navbar">
+<h1>Admin • Sabor ULEAM</h1>
+<div class="nav-links">
+<a href="/admin/dashboard.html">Inicio</a>
+<a href="/admin/pedidos.html">Pedidos</a>
+<a href="/admin/productos.html">Productos</a>
+<a href="/admin/zonas.html">Zonas</a>
+<a href="/admin/usuarios.html">Usuarios</a>
+<a href="#" onclick="authService.logout()">Salir</a>
+</div>
+</nav>
+<div class="container">
+
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:1rem;">
+<h2>Resumen Operativo en Tiempo Real</h2>
+<button id="btnExportarCSV" class="btn btn-primary">Descargar Reporte Ventas (Excel)</button>
+</div>
+<div class="grid-stats">
+<div class="stat-card">
+<p style="color: var(--gris);">Pedidos Pendientes</p>
+<h2 id="statPendientes">0</h2>
+
+</div>
+<div class="stat-card">
+<p style="color: var(--gris);">Total Pedidos</p>
+<h2 id="statTotalPedidos">0</h2>
+</div>
+<div class="stat-card">
+<p style="color: var(--gris);">Ingresos (Entregados)</p>
+<h2 id="statIngresos">$0.00</h2>
+</div>
+<div class="stat-card">
+<p style="color: var(--gris);">Productos Activos</p>
+<h2 id="statProductos">0</h2>
+</div>
+</div>
+<div id="alertaStockBajo" class="card" style="display:none; border-left: 5px solid var(--rojo);
+background: #fef2f2;">
+<h3 style="color: var(--rojo); margin-bottom: 0.5rem;">Alertas de Inventario Crítico (Menos de 5
+unidades)</h3>
+<ul id="listaStockBajo" style="margin-left: 1.5rem; color: #7f1d1d;"></ul>
+</div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="/js/firebase-config.js?v=40"></script>
+<script src="/js/auth.js?v=999"></script>
+<script src="/js/db.js?v=999"></script>
+<script>
+let listaPedidosExport = [];
+document.getElementById("btnExportarCSV").addEventListener("click", () => {
+if (listaPedidosExport.length === 0) return alert("No hay pedidos para exportar.");
+let csv = "ID Pedido,Cliente,Correo,Zona,Metodo Pago,Estado,Total ($)\n";
+listaPedidosExport.forEach(p => {
+csv += `"${p.id}","${p.clienteNombre}","${p.clienteCorreo}","${p.zonaNombre}","${p.pago?.metodo}","${p.estado}",${Number(p.total).toFixed(2)}\n`;
+});
+const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+const url = URL.createObjectURL(blob);
+const a = document.createElement("a");
+a.href = url;
+a.download = "Reporte_Ventas_Sabor ULEAM.csv";
+a.click();
+});
+authService.protegerPagina(["admin"]).then(async () => {
+const pedidosSnap = await db.collection("pedidos").get();
+let pendientes = 0;
+let ingresos = 0;
+listaPedidosExport = [];
+pedidosSnap.forEach(doc => {
+const p = { id: doc.id, ...doc.data() };
+listaPedidosExport.push(p);
+if (p.estado === "pendiente") pendientes++;
+if (p.estado === "entregado") ingresos += Number(p.total || 0);
+});
+const prodSnap = await db.collection("productos").where("activo", "==", true).get();
+const stockBajo = [];
+prodSnap.forEach(doc => {
+const prod = doc.data();
+if (Number(prod.stock) <= 5) {
+stockBajo.push(`${prod.nombre} (Quedan ${prod.stock} ${prod.unidad})`);
+}
+});
+document.getElementById("statPendientes").textContent = pendientes;
+document.getElementById("statTotalPedidos").textContent = pedidosSnap.size;
+document.getElementById("statIngresos").textContent = `$${ingresos.toFixed(2)}`;
+
+document.getElementById("statProductos").textContent = prodSnap.size;
+if (stockBajo.length > 0) {
+document.getElementById("alertaStockBajo").style.display = "block";
+document.getElementById("listaStockBajo").innerHTML = stockBajo.map(txt => `<li>${txt}</li>`).join("");
+}
+});
+</script>
+</body>
+</html>

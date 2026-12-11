@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detalle del Pedido - Sabor ULEAM</title>
+  <link rel="stylesheet" href="/css/style.css?v=120">
+</head>
+<body>
+  <nav class="navbar">
+    <h1>Sabor ULEAM</h1>
+    <div class="nav-links">
+      <a href="/catalogo.html">Catálogo</a>
+      <a href="/mis-pedidos.html">Mis Pedidos</a>
+      <a href="#" onclick="authService.logout()">Salir</a>
+    </div>
+  </nav>
+
+  <div class="container" style="max-width: 750px;">
+    <div id="detalleCard" class="card">Cargando información...</div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="/js/firebase-config.js?v=85"></script>
+  <script src="/js/auth.js?v=999"></script>
+  <script src="/js/db.js?v=999"></script>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const pedidoId = params.get("id");
+
+    async function cancelarPedidoCliente() {
+      if (!confirm("¿Seguro que deseas cancelar este pedido? El stock será devuelto automáticamente.")) return;
+      try {
+        await dbService.cancelarYDevolverStock(pedidoId);
+        alert("Pedido cancelado y stock restaurado.");
+        window.location.reload();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function enviarResena(e) {
+      e.preventDefault();
+      const estrellas = document.getElementById("estrellas").value;
+      const comentario = document.getElementById("comentarioResena").value;
+      await dbService.calificarPedido(pedidoId, estrellas, comentario);
+      alert("¡Gracias por calificar tu pedido!");
+      window.location.reload();
+    }
+
+    authService.protegerPagina(["cliente"]).then(async () => {
+      if (!pedidoId) return window.location.href = "/mis-pedidos.html";
+      const doc = await db.collection("pedidos").doc(pedidoId).get();
+      if (!doc.exists) return document.getElementById("detalleCard").innerHTML = "Pedido no encontrado.";
+
+      const p = doc.data();
+      const codigoCorto = doc.id.slice(0, 6).toUpperCase();
+      const payload = encodeURIComponent(`AGRO|${doc.id}|${p.clienteId}`);
+
+      document.getElementById("detalleCard").innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:1rem;">
+          <div>
+            <h2>Comprobante Pedido #${codigoCorto}</h2>
+            <span class="badge badge-${p.estado}">${p.estado.replace('_', ' ')}</span>
+          </div>
+          <div style="text-align:center;">
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${payload}" alt="QR Verificación" style="border:1px solid #ddd; padding:4px; border-radius:6px;">
+            <p style="font-size:0.75rem; color:var(--gris);">Código: <strong>${codigoCorto}</strong></p>
+          </div>
+        </div>
+        <p><strong>Dirección:</strong> ${p.zonaNombre} - ${p.direccion}</p>
+        <p><strong>Método de Pago:</strong> ${p.pago?.metodo} (${p.pago?.estadoPago})</p>
+        ${p.repartidorNombre ? `<p><strong>Repartidor asignado:</strong> ${p.repartidorNombre}</p>` : ''}
+
+        <h3 style="margin: 1.2rem 0 0.6rem;">Productos</h3>
+        <table>
+          <thead>
+            <tr><th>Producto</th><th>Cant.</th><th>Precio</th><th>Subtotal</th></tr>
+          </thead>
+          <tbody>
+            ${p.items.map(i => `
+              <tr>
+                <td>${i.nombre}</td>
+                <td>${i.cantidad}</td>
+                <td>$${Number(i.precioUnitario).toFixed(2)}</td>
+                <td>$${Number(i.subtotal).toFixed(2)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+
+        <div style="text-align:right; margin-top:1rem;">
+          <p>Subtotal: $${Number(p.subtotal).toFixed(2)}</p>
+          ${p.descuento ? `<p style="color:var(--verde-medio);">Descuento (${p.cuponAplicado}): -$${Number(p.descuento).toFixed(2)}</p>` : ''}
+          <p>Delivery: $${Number(p.costoDelivery).toFixed(2)}</p>
+          <h3>Total: $${Number(p.total).toFixed(2)}</h3>
+        </div>
+
+        <div style="margin-top:1.2rem; display:flex; gap:0.8rem; flex-wrap:wrap;">
+          <a href="/mis-pedidos.html" class="btn btn-info">Volver</a>
+          <button onclick="window.print()" class="btn btn-primary">Imprimir / PDF</button>
+          ${p.estado !== 'entregado' && p.estado !== 'cancelado' ? `<button onclick="cancelarPedidoCliente()" class="btn btn-danger">Cancelar Pedido</button>` : ''}
+        </div>
+
+        ${p.estado === 'entregado' && !p.calificacion ? `
+          <form onsubmit="enviarResena(event)" style="margin-top:1.5rem; padding-top:1rem; border-top:1px solid #e5e7eb;">
+            <h3>Califica la frescura y entrega de tu pedido</h3>
+            <div class="form-group" style="margin-top:0.6rem;">
+              <label>Puntuación</label>
+              <select id="estrellas" required>
+                <option value="5">⭐⭐⭐⭐⭐ (Excelente - 5/5)</option>
+                <option value="4">⭐⭐⭐⭐ (Muy bueno - 4/5)</option>
+                <option value="3">⭐⭐⭐ (Normal - 3/5)</option>
+                <option value="2">⭐⭐ (Regular - 2/5)</option>
+                <option value="1">⭐ (Malo - 1/5)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Comentario</label>
+              <input type="text" id="comentarioResena" placeholder="Ej. Platos súper frescos y entrega puntual" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Enviar Calificación</button>
+          </form>
+        ` : ''}
+
+        ${p.calificacion ? `
+          <div style="margin-top:1.5rem; padding:1rem; background:#f0fdf4; border-radius:8px;">
+            <strong>Tu calificación:</strong> ${"⭐".repeat(p.calificacion.estrellas)} (${p.calificacion.estrellas}/5)<br>
+            <span style="color:var(--gris);">"${p.calificacion.comentario}"</span>
+          </div>
+        ` : ''}
+      `;
+    });
+  </script>
+</body>
+</html>

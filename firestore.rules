@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() &&
+        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'admin';
+    }
+
+    match /usuarios/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid
+                    && request.resource.data.rol == 'cliente'
+                    && request.resource.data.activo == true;
+      allow update: if isAdmin();
+    }
+
+    match /categorias/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /zonas_delivery/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /productos/{id} {
+      allow read: if signedIn();
+      allow create, delete: if isAdmin();
+      // el cliente solo puede cambiar el stock (lo descuenta la transacción del pedido)
+      allow update: if isAdmin() ||
+        (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']));
+    }
+
+    match /pedidos/{id} {
+      allow read: if isAdmin()
+                  || (signedIn() && resource.data.clienteId == request.auth.uid)
+                  || (signedIn() && resource.data.repartidorId == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.clienteId == request.auth.uid;
+      allow update: if isAdmin()
+                    || (signedIn() && resource.data.repartidorId == request.auth.uid);
+    }
+
+    match /movimientos_stock/{id} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

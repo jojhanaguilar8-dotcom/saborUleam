@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitor de Pedidos - Sabor ULEAM</title>
+  <link rel="stylesheet" href="/css/style.css?v=120">
+</head>
+<body>
+  <nav class="navbar">
+    <h1>Admin • Monitor de Pedidos</h1>
+    <div class="nav-links">
+      <a href="/admin/dashboard.html">Inicio</a>
+      <a href="/admin/pedidos.html">Pedidos</a>
+      <a href="/admin/productos.html">Productos</a>
+      <a href="/admin/zonas.html">Zonas</a>
+      <a href="/admin/usuarios.html">Usuarios</a>
+      <a href="#" onclick="authService.logout()">Salir</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:1rem;">
+      <h2>Despacho Automático en Tiempo Real</h2>
+      <span id="estadoFlota" style="font-weight:bold; font-size:0.95rem;"></span>
+    </div>
+
+    <div id="alertaAdmin" class="alerta" style="margin-bottom:1rem;"></div>
+    <div id="listaPedidos">Cargando pedidos...</div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="/js/firebase-config.js?v=70"></script>
+  <script src="/js/auth.js?v=999"></script>
+  <script src="/js/db.js?v=999"></script>
+
+  <script>
+    function mostrarMensaje(texto, esError = false) {
+      const alerta = document.getElementById("alertaAdmin");
+      alerta.className = esError ? "alerta alerta-error" : "alerta alerta-exito";
+      alerta.textContent = texto;
+      alerta.style.display = "block";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function cargarTodo() {
+      const repSnap = await db.collection("usuarios").where("rol", "==", "repartidor").where("activo", "==", true).get();
+      const pedSnap = await db.collection("pedidos").get();
+      const cont = document.getElementById("listaPedidos");
+
+      const ocupados = new Set();
+      pedSnap.forEach(d => {
+        if (d.data().estado === "en_camino" && d.data().repartidorId) {
+          ocupados.add(d.data().repartidorId);
+        }
+      });
+
+      const libres = repSnap.size - ocupados.size;
+      const badgeFlota = document.getElementById("estadoFlota");
+      badgeFlota.textContent = `Repartidores libres: ${libres} de ${repSnap.size}`;
+      badgeFlota.style.color = libres > 0 ? "var(--verde-medio)" : "var(--rojo)";
+
+      if (pedSnap.empty) {
+        cont.innerHTML = '<div class="card">No hay pedidos registrados.</div>';
+        return;
+      }
+
+      const pedidos = pedSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      pedidos.sort((a, b) => (b.fechaCreacion?.seconds || 0) - (a.fechaCreacion?.seconds || 0));
+
+      cont.innerHTML = pedidos.map(p => `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+            <div>
+              <h3>Pedido #${p.id.slice(0, 6).toUpperCase()} • ${p.clienteNombre}</h3>
+              <p style="font-size:0.9rem; color:var(--gris);">Tel: ${p.clienteTelefono} • Zona: ${p.zonaNombre} (${p.direccion})</p>
+              <p style="margin-top:0.3rem;"><strong>Total: $${Number(p.total).toFixed(2)}</strong> • Pago: ${p.pago?.metodo}</p>
+              ${p.pago?.comprobanteUrl ? `<p><a href="${p.pago.comprobanteUrl}" target="_blank" style="color:var(--azul); font-weight:bold;">Ver Comprobante de Transferencia</a></p>` : ''}
+            </div>
+            <div>
+              <span class="badge badge-${p.estado}">${p.estado.replace('_', ' ')}</span>
+            </div>
+          </div>
+
+          <div style="margin-top:1rem; padding-top:1rem; border-top:1px solid #e5e7eb; display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center; gap:0.8rem;">
+            <div>
+              ${p.repartidorNombre ? `<span style="font-size:0.95rem;">Repartidor asignado automáticamente: <strong>${p.repartidorNombre}</strong></span>` : '<span style="color:var(--gris);">Sin repartidor</span>'}
+            </div>
+            ${p.estado === 'en_camino' ? `
+              <button class="btn btn-danger" onclick="cancelarAdmin('${p.id}')">Cancelar y Devolver Stock</button>
+            ` : ''}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function cancelarAdmin(id) {
+      if (!confirm("¿Cancelar este pedido y devolver las unidades al inventario?")) return;
+      try {
+        await dbService.cancelarYDevolverStock(id);
+        mostrarMensaje("Pedido cancelado y stock restaurado correctamente.");
+        cargarTodo();
+      } catch (err) {
+        mostrarMensaje(err.message, true);
+      }
+    }
+
+    authService.protegerPagina(["admin"]).then(() => cargarTodo());
+  </script>
+</body>
+</html>

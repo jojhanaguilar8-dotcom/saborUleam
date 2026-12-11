@@ -1,0 +1,137 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Menú - Sabor ULEAM</title>
+  <link rel="stylesheet" href="/css/style.css?v=120">
+</head>
+<body>
+  <nav class="navbar">
+    <h1>Sabor ULEAM</h1>
+    <div class="nav-links">
+      <a href="/index.html">Inicio</a>
+      <a href="/menu.html">Menú</a>
+      <a href="/pedidos.html">Mis Pedidos</a>
+    </div>
+  </nav>
+
+  <div class="container" style="max-width: 900px;">
+    <!-- Botones de categorías -->
+    <div id="botonesCategorias" style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.5rem;"></div>
+
+    <!-- Contenedor donde se muestran los platos -->
+    <div id="contenedorProductos"></div>
+  </div>
+
+  <!-- Scripts de Firebase (Compat 10.12.2) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="/js/firebase-config.js?v=120"></script>
+  <script src="/js/auth.js?v=999"></script>
+  <script src="/js/db.js?v=999"></script
+  <script>
+    let todosLosProductos = [];
+    let todasLasCategorias = [];
+    let categoriaActiva = "Almuerzo Completo"; // Inicia mostrando solo Almuerzo Completo
+
+    async function inicializarMenu() {
+      // 1. Cargar categorías activas desde Firestore
+      const catSnap = await db.collection("categorias").where("activa", "==", true).get();
+      todasLasCategorias = catSnap.docs.map(doc => doc.data().nombre);
+
+      if (!todasLasCategorias.includes(categoriaActiva) && todasLasCategorias.length > 0) {
+        categoriaActiva = todasLasCategorias[0];
+      }
+
+      // 2. Cargar todos los productos disponibles
+      const prodSnap = await db.collection("productos").get();
+      todosLosProductos = prodSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+      // 3. Renderizar botones y mostrar solo Almuerzo Completo al inicio
+      renderizarBotones();
+      mostrarProductos();
+    }
+
+    function renderizarBotones() {
+      const contenedor = document.getElementById("botonesCategorias");
+      contenedor.innerHTML = todasLasCategorias.map(cat => {
+        const esActiva = (cat === categoriaActiva);
+        return `
+          <button 
+            class="btn ${esActiva ? 'btn-primary' : 'btn-outline'}" 
+            onclick="toggleCategoria('${cat}')">
+            ${cat}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function toggleCategoria(nombreCategoria) {
+      // Si aplastas "Almuerzo Completo" y YA estaba seleccionado, desplegamos TODAS las categorías
+      if (nombreCategoria === "Almuerzo Completo" && categoriaActiva === "Almuerzo Completo") {
+        categoriaActiva = "TODAS";
+      } else {
+        // De lo contrario, filtramos solo por la categoría presionada
+        categoriaActiva = nombreCategoria;
+      }
+
+      renderizarBotones();
+      mostrarProductos();
+    }
+
+    function mostrarProductos() {
+      const contenedor = document.getElementById("contenedorProductos");
+
+      // CASO 1: Mostrar todas las categorías desplegadas
+      if (categoriaActiva === "TODAS") {
+        contenedor.style.display = "block"; // Vista en bloque para agrupar por secciones
+
+        contenedor.innerHTML = todasLasCategorias.map(cat => {
+          const productosDeCategoria = todosLosProductos.filter(p => p.categoria === cat);
+          
+          if (productosDeCategoria.length === 0) return ""; // No dibuja secciones vacías
+
+          return `
+            <div style="margin-bottom: 2rem;">
+              <h2 style="border-bottom: 2px solid #ccc; padding-bottom: 0.3rem; margin-bottom: 1rem;">${cat}</h2>
+              <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem;">
+                ${productosDeCategoria.map(prod => crearTarjetaProducto(prod)).join("")}
+              </div>
+            </div>
+          `;
+        }).join("");
+        return;
+      }
+
+      // CASO 2: Mostrar solo la categoría filtrada
+      contenedor.style.display = "grid";
+      contenedor.style.gridTemplateColumns = "repeat(auto-fill, minmax(250px, 1fr))";
+      contenedor.style.gap = "1rem";
+
+      const filtrados = todosLosProductos.filter(p => p.categoria === categoriaActiva);
+
+      if (filtrados.length === 0) {
+        contenedor.innerHTML = `<p>No hay platos disponibles en <strong>${categoriaActiva}</strong>.</p>`;
+        return;
+      }
+
+      contenedor.innerHTML = filtrados.map(prod => crearTarjetaProducto(prod)).join("");
+    }
+
+    function crearTarjetaProducto(prod) {
+      return `
+        <div class="card">
+          <h3>${prod.nombre}</h3>
+          <p>${prod.descripcion || ""}</p>
+          <p><strong>$${Number(prod.precio || 0).toFixed(2)}</strong></p>
+        </div>
+      `;
+    }
+
+    inicializarMenu();
+  </script>
+</body>
+</html>

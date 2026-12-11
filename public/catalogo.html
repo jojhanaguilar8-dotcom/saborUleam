@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Menú del Día - Sabor ULEAM</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .tabs-menu { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .tab-btn {
+      padding: 0.55rem 1rem;
+      border: 2px solid var(--verde-oscuro);
+      background: var(--blanco);
+      color: var(--verde-oscuro);
+      border-radius: 25px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+    .tab-btn.activo, .tab-btn:hover { background: var(--verde-oscuro); color: var(--blanco); }
+    .seccion-menu { margin-bottom: 2.2rem; }
+    .seccion-menu h3.titulo-seccion {
+      color: var(--verde-oscuro);
+      font-size: 1.3rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 3px solid var(--verde-claro);
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <h1>Sabor ULEAM • Restaurante Universitario</h1>
+    <div class="nav-links">
+      <a href="/catalogo.html">Menú del Día</a>
+      <a href="/carrito.html">Mi Pedido (<span id="contadorCarrito">0</span>)</a>
+      <a href="/mis-pedidos.html">Mis Pedidos</a>
+      <a href="#" onclick="authService.logout()">Salir</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <h2>Menú Fresco del Día • Sabor ULEAM</h2>
+        <p id="saludoUsuario" style="color: var(--gris);"></p>
+      </div>
+      <input type="text" id="buscadorTexto" placeholder="Buscar plato, sopa o bebida..." style="max-width: 260px;">
+    </div>
+
+    <div class="tabs-menu" id="tabsMenu"></div>
+
+    <div id="contenidoMenu">
+      <p>Cargando platos del día...</p>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="/js/firebase-config.js?v=100"></script>
+  <script src="/js/auth.js?v=100"></script>
+  <script src="/js/db.js?v=100"></script>
+
+  <script>
+    const SECCIONES = [
+      "Almuerzo Completo",
+      "Solo Segundo",
+      "Solo Sopa",
+      "Platos a la Carta",
+      "Postres",
+      "Bebidas"
+    ];
+
+    let productosCache = [];
+    let seccionActiva = null; // null = mostrar todas las secciones
+
+    function obtenerCarrito() {
+      return JSON.parse(localStorage.getItem("carrito_agro") || "[]");
+    }
+
+    function actualizarContador() {
+      const total = obtenerCarrito().reduce((acc, item) => acc + item.cantidad, 0);
+      document.getElementById("contadorCarrito").textContent = total;
+    }
+
+    function normalizar(t) {
+      return String(t || "").trim().toLowerCase();
+    }
+
+    // Devuelve el nombre de sección al que pertenece un producto
+    function seccionDe(p) {
+      const cat = normalizar(p.categoria);
+      const encontrada = SECCIONES.find(s => normalizar(s) === cat);
+      return encontrada || "Otros";
+    }
+
+    function crearTabs() {
+      const cont = document.getElementById("tabsMenu");
+      cont.innerHTML = "";
+      SECCIONES.forEach(nombre => {
+        const btn = document.createElement("button");
+        btn.className = "tab-btn";
+        btn.textContent = nombre;
+        btn.onclick = () => seleccionarTab(nombre);
+        cont.appendChild(btn);
+      });
+    }
+
+    function seleccionarTab(nombre) {
+      // Pulsar de nuevo la sección activa vuelve a mostrar todo el menú
+      seccionActiva = (seccionActiva === nombre) ? null : nombre;
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        b.classList.toggle("activo", b.textContent === seccionActiva);
+      });
+      renderizar();
+    }
+
+    function agregarAlCarrito(id) {
+      const prod = productosCache.find(p => p.id === id);
+      if (!prod || prod.stock <= 0) return;
+
+      const carrito = obtenerCarrito();
+      const existente = carrito.find(item => item.id === id);
+
+      if (existente) {
+        if (existente.cantidad >= prod.stock) {
+          return alert("No hay más porciones disponibles de este plato.");
+        }
+        existente.cantidad++;
+      } else {
+        carrito.push({
+          id: prod.id,
+          nombre: prod.nombre,
+          precio: Number(prod.precio),
+          imagenUrl: prod.imagenUrl || "",
+          cantidad: 1
+        });
+      }
+
+      localStorage.setItem("carrito_agro", JSON.stringify(carrito));
+      actualizarContador();
+      alert(`"${prod.nombre}" agregado a tu pedido.`);
+    }
+
+    function tarjetaProducto(p) {
+      return `
+        <div class="card producto-card">
+          <img src="${p.imagenUrl || 'https://placehold.co/400x300?text=Sin+foto'}" alt="${p.nombre}">
+          <h3>${p.nombre}</h3>
+          <p style="font-size: 1.25rem; font-weight: bold; color: var(--verde-oscuro); margin: 0.5rem 0;">$${Number(p.precio).toFixed(2)}</p>
+          <p style="font-size: 0.85rem; margin-bottom: 0.8rem;">
+            Disponibles: <strong>${p.stock}</strong>
+            ${p.stock > 0 && p.stock <= 5 ? '<span style="color:var(--rojo); font-weight:bold;"> (¡Últimas!)</span>' : ''}
+          </p>
+          <button class="btn btn-primary btn-block" onclick="agregarAlCarrito('${p.id}')" ${p.stock <= 0 ? 'disabled' : ''}>
+            ${p.stock > 0 ? 'Pedir Ahora' : 'Agotado'}
+          </button>
+        </div>
+      `;
+    }
+
+    function renderizar() {
+      const texto = normalizar(document.getElementById("buscadorTexto").value);
+      const cont = document.getElementById("contenidoMenu");
+
+      const filtrados = productosCache.filter(p =>
+        normalizar(p.nombre).includes(texto) || normalizar(p.descripcion).includes(texto)
+      );
+
+      const orden = [...SECCIONES, "Otros"];
+      const visibles = seccionActiva ? [seccionActiva] : orden;
+
+      let html = "";
+      visibles.forEach(sec => {
+        const items = filtrados.filter(p => seccionDe(p) === sec);
+        if (items.length === 0 && !seccionActiva) return; // oculta secciones vacías en la vista general
+        html += `
+          <section class="seccion-menu">
+            <h3 class="titulo-seccion">${sec}</h3>
+            ${items.length
+              ? `<div class="grid-productos">${items.map(tarjetaProducto).join("")}</div>`
+              : "<p>No hay platos disponibles en esta sección por el momento.</p>"}
+          </section>
+        `;
+      });
+
+      cont.innerHTML = html || "<p>No hay platos que coincidan con tu búsqueda.</p>";
+    }
+
+    crearTabs();
+
+    authService.protegerPagina(["cliente"]).then(async (perfil) => {
+      document.getElementById("saludoUsuario").textContent = `Bienvenido, ${perfil.nombre}`;
+      actualizarContador();
+
+      try {
+        const prodSnap = await db.collection("productos").where("activo", "==", true).get();
+        productosCache = prodSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        renderizar();
+      } catch (err) {
+        document.getElementById("contenidoMenu").innerHTML = "<p>Error al cargar: " + err.message + "</p>";
+      }
+
+      document.getElementById("buscadorTexto").addEventListener("input", renderizar);
+    });
+  </script>
+</body>
+</html>

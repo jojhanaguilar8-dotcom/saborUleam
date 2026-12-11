@@ -1,0 +1,199 @@
+:root {
+  --verde-oscuro: #9b2226;
+  --verde-medio: #ca6702;
+  --verde-claro: #ee9b00;
+  --fondo: #fdf8f5;
+  --blanco: #ffffff;
+  --texto: #1f2937;
+  --gris: #6b7280;
+  --rojo: #dc2626;
+  --naranja: #d97706;
+  --azul: #2563eb;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+  background-color: var(--fondo);
+  color: var(--texto);
+  line-height: 1.5;
+}
+
+/* Barra de navegación */
+.navbar {
+  background-color: var(--verde-oscuro);
+  color: var(--blanco);
+  padding: 1rem 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.navbar h1 {
+  font-size: 1.3rem;
+}
+
+.nav-links {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.nav-links a {
+  color: var(--blanco);
+  text-decoration: none;
+  font-weight: 500;
+  padding: 0.4rem 0.7rem;
+  border-radius: 6px;
+}
+
+.nav-links a:hover {
+  background-color: var(--verde-medio);
+}
+
+/* Contenedores y tarjetas */
+.container {
+  max-width: 1150px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+.auth-box {
+  max-width: 430px;
+  margin: 4rem auto;
+  background: var(--blanco);
+  padding: 2rem;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+}
+
+.card {
+  background: var(--blanco);
+  border-radius: 10px;
+  padding: 1.3rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  margin-bottom: 1.2rem;
+}
+
+/* Formularios y botones */
+.form-group {
+  margin-bottom: 1rem;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+  font-size: 0.92rem;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 0.65rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.95rem;
+}
+
+.btn {
+  display: inline-block;
+  padding: 0.65rem 1.2rem;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+  font-size: 0.95rem;
+}
+
+.btn-primary { background-color: var(--verde-medio); color: var(--blanco); }
+.btn-primary:hover { background-color: var(--verde-oscuro); }
+.btn-danger { background-color: var(--rojo); color: var(--blanco); }
+.btn-warning { background-color: var(--naranja); color: var(--blanco); }
+.btn-info { background-color: var(--azul); color: var(--blanco); }
+.btn-block { width: 100%; }
+
+/* Grilla de productos y métricas */
+.grid-productos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 1.5rem;
+}
+
+.producto-card img {
+  width: 100%;
+  height: 170px;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 0.8rem;
+  background: #e5e7eb;
+}
+
+.grid-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.stat-card {
+  background: var(--blanco);
+  padding: 1.2rem;
+  border-radius: 10px;
+  border-left: 5px solid var(--verde-medio);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+}
+
+/* Tablas y estados */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--blanco);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+th, td {
+  padding: 0.8rem;
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 0.92rem;
+}
+
+th {
+  background-color: var(--verde-oscuro);
+  color: var(--blanco);
+}
+
+.badge {
+  padding: 0.25rem 0.6rem;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.badge-pendiente { background: #fef3c7; color: #92400e; }
+.badge-confirmado { background: #dbeafe; color: #1e40af; }
+.badge-en_camino { background: #e0e7ff; color: #3730a3; }
+.badge-entregado { background: #d1fae5; color: #065f46; }
+.badge-cancelado { background: #fee2e2; color: #991b1b; }
+
+.alerta {
+  padding: 0.8rem;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+  display: none;
+  font-size: 0.9rem;
+}
+.alerta-error { background: #fee2e2; color: #991b1b; }
+.alerta-exito { background: #d1fae5; color: #065f46; }

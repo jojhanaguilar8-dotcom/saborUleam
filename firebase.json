@@ -1,0 +1,32 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "hosting": {
+    "public": "public",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "cleanUrls": false,
+    "rewrites": [
+      { "source": "/login", "destination": "/login.html" },
+      { "source": "/registro", "destination": "/registro.html" },
+      { "source": "/catalogo", "destination": "/catalogo.html" },
+      { "source": "/carrito", "destination": "/carrito.html" },
+      { "source": "/checkout", "destination": "/checkout.html" },
+      { "source": "/mis-pedidos", "destination": "/mis-pedidos.html" },
+      { "source": "/pedido-detalle", "destination": "/pedido-detalle.html" },
+      { "source": "/admin/dashboard", "destination": "/admin/dashboard.html" },
+      { "source": "/admin/pedidos", "destination": "/admin/pedidos.html" },
+      { "source": "/admin/productos", "destination": "/admin/productos.html" },
+      { "source": "/admin/categorias", "destination": "/admin/categorias.html" },
+      { "source": "/admin/zonas", "destination": "/admin/zonas.html" },
+      { "source": "/admin/usuarios", "destination": "/admin/usuarios.html" },
+      { "source": "/repartidor/entregas", "destination": "/repartidor/entregas.html" }
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(html|js|css)",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      }
+    ]
+  }
+}

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Finalizar Pedido - Sabor ULEAM</title>
+  <link rel="stylesheet" href="/css/style.css?v=120">
+</head>
+<body>
+  <nav class="navbar">
+    <h1>Sabor ULEAM</h1>
+    <div class="nav-links">
+      <a href="/catalogo.html">Catálogo</a>
+      <a href="/carrito.html">Carrito</a>
+      <a href="/mis-pedidos.html">Mis Pedidos</a>
+      <a href="#" onclick="authService.logout()">Salir</a>
+    </div>
+  </nav>
+
+  <div class="container" style="max-width: 650px;">
+    <h2 style="margin-bottom: 1rem;">Confirmar Pedido y Pago</h2>
+    <div id="alerta" class="alerta alerta-error"></div>
+
+    <form id="formCheckout" class="card">
+      <div class="form-group">
+        <label>Zona de Entrega (Delivery)</label>
+        <select id="zonaDelivery" required>
+          <option value="">Selecciona una zona...</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Dirección Exacta / Facultad o Referencia</label>
+        <textarea id="direccion" rows="2" placeholder="Ej. Facultad de Ciencias de la Vida, Edificio B" required></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Cupón de Descuento (Opcional: ULEAM10, LODANA15, FINCA20)</label>
+        <div style="display:flex; gap:0.6rem;">
+          <input type="text" id="codigoCupon" placeholder="Ej. ULEAM10">
+          <button type="button" id="btnAplicarCupon" class="btn btn-info">Aplicar</button>
+        </div>
+        <small id="msgCupon" style="color:var(--verde-medio); font-weight:bold;"></small>
+      </div>
+
+      <div class="form-group">
+        <label>Método de Pago</label>
+        <select id="metodoPago" required>
+          <option value="efectivo">Efectivo contra entrega</option>
+          <option value="transferencia">Transferencia Bancaria (Adjuntar comprobante)</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="grupoComprobante" style="display: none;">
+        <label>Captura del Comprobante de Transferencia</label>
+        <input type="file" id="archivoComprobante" accept="image/*">
+      </div>
+
+      <div style="background: #f9fafb; padding: 1rem; border-radius: 8px; margin: 1rem 0;">
+        <p>Subtotal productos: $<span id="resSubtotal">0.00</span></p>
+        <p style="color: var(--verde-medio);">Descuento cupón: -$<span id="resDescuento">0.00</span></p>
+        <p>Costo de delivery: $<span id="resDelivery">0.00</span></p>
+        <h3 style="margin-top: 0.4rem; color: var(--verde-oscuro);">Total a Pagar: $<span id="resTotal">0.00</span></h3>
+      </div>
+
+      <button type="submit" id="btnConfirmar" class="btn btn-primary btn-block">Confirmar Pedido</button>
+    </form>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="/js/firebase-config.js?v=32"></script>
+  <script src="/js/auth.js?v=999"></script>
+  <script src="/js/db.js?v=999"></script>
+
+  <script>
+    let perfilUsuario = null;
+    let zonasCache = [];
+    let porcentajeDescuento = 0;
+
+    const carrito = JSON.parse(localStorage.getItem("carrito_agro") || "[]");
+    if (carrito.length === 0) window.location.href = "/catalogo.html";
+
+    const subtotal = carrito.reduce((acc, i) => acc + (i.precio * i.cantidad), 0);
+
+    function recalcularTotales() {
+      const zonaId = document.getElementById("zonaDelivery").value;
+      const zona = zonasCache.find(z => z.id === zonaId);
+      const costoDelivery = zona ? Number(zona.costo) : 0;
+      const descuento = Number((subtotal * porcentajeDescuento).toFixed(2));
+      const total = subtotal - descuento + costoDelivery;
+
+      document.getElementById("resSubtotal").textContent = subtotal.toFixed(2);
+      document.getElementById("resDescuento").textContent = descuento.toFixed(2);
+      document.getElementById("resDelivery").textContent = costoDelivery.toFixed(2);
+      document.getElementById("resTotal").textContent = total.toFixed(2);
+    }
+    recalcularTotales();
+
+    document.getElementById("btnAplicarCupon").addEventListener("click", () => {
+      const cod = document.getElementById("codigoCupon").value;
+      const desc = dbService.validarCupon(cod);
+      const msg = document.getElementById("msgCupon");
+
+      if (desc > 0) {
+        porcentajeDescuento = desc;
+        msg.style.color = "var(--verde-medio)";
+        msg.textContent = `¡Cupón válido! Descuento del ${Math.round(desc * 100)}% aplicado.`;
+      } else {
+        porcentajeDescuento = 0;
+        msg.style.color = "var(--rojo)";
+        msg.textContent = "Cupón no válido o expirado.";
+      }
+      recalcularTotales();
+    });
+
+    document.getElementById("metodoPago").addEventListener("change", (e) => {
+      const esTransf = e.target.value === "transferencia";
+      document.getElementById("grupoComprobante").style.display = esTransf ? "block" : "none";
+      document.getElementById("archivoComprobante").required = esTransf;
+    });
+
+    document.getElementById("zonaDelivery").addEventListener("change", recalcularTotales);
+
+    authService.protegerPagina(["cliente"]).then(async (perfil) => {
+      perfilUsuario = perfil;
+      const snap = await db.collection("zonas_delivery").where("activa", "==", true).get();
+      const select = document.getElementById("zonaDelivery");
+      snap.forEach(doc => {
+        const z = { id: doc.id, ...doc.data() };
+        zonasCache.push(z);
+        const opt = document.createElement("option");
+        opt.value = z.id;
+        opt.textContent = `${z.nombre} (+$${Number(z.costo).toFixed(2)})`;
+        select.appendChild(opt);
+      });
+    });
+
+    document.getElementById("formCheckout").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnConfirmar");
+      const alerta = document.getElementById("alerta");
+      alerta.style.display = "none";
+      btn.disabled = true;
+      btn.textContent = "Procesando pedido...";
+
+      try {
+        const zonaId = document.getElementById("zonaDelivery").value;
+        const zona = zonasCache.find(z => z.id === zonaId);
+        const direccion = document.getElementById("direccion").value.trim();
+        const metodo = document.getElementById("metodoPago").value;
+        const archivo = document.getElementById("archivoComprobante").files[0] || null;
+        const cupon = document.getElementById("codigoCupon").value.trim();
+
+        await dbService.crearPedidoConTransaccion(perfilUsuario, carrito, zona, direccion, metodo, archivo, cupon);
+
+        localStorage.removeItem("carrito_agro");
+        alert("¡Pedido realizado con éxito!");
+        window.location.href = "/mis-pedidos.html";
+      } catch (err) {
+        alerta.textContent = err.message;
+        alerta.style.display = "block";
+        btn.disabled = false;
+        btn.textContent = "Confirmar Pedido";
+      }
+    });
+  </script>
+</body>
+</html>

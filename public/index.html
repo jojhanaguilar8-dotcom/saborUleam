@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Iniciar Sesion - Sabor ULEAM</title>
+  <link rel="stylesheet" href="/css/style.css?v=1001">
+</head>
+<body>
+  <div class="auth-box">
+    <h2 style="color: var(--verde-oscuro); margin-bottom: 0.4rem;">Sabor ULEAM</h2>
+    <p style="color: var(--gris); margin-bottom: 1.5rem; font-size: 0.9rem;">
+      Restaurante Universitario - Pedidos en Linea
+    </p>
+
+    <div id="mensaje" class="alerta alerta-error"></div>
+
+    <div class="form-group">
+      <label>Correo Institucional (@uleam.edu.ec)</label>
+      <input type="email" id="correo" required>
+    </div>
+    <div class="form-group">
+      <label>Contrasena</label>
+      <input type="password" id="password" required>
+    </div>
+    <button type="button" id="btnIngresar" onclick="iniciarSesionAhora()" class="btn btn-primary btn-block">Ingresar</button>
+
+    <p style="margin-top: 1.2rem; text-align: center; font-size: 0.9rem;">
+      No tienes cuenta? <a href="/registro.html" style="color: var(--verde-medio); font-weight: bold;">Registrate aqui</a>
+    </p>
+  </div>
+
+ <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    if (!firebase.apps.length) {
+      firebase.initializeApp({
+        apiKey: "AIzaSyAfY-FQ-kXpfVi_W08zYjSlb46B-_mjR3o",
+        authDomain: "https://firebaseapp.com",
+        projectId: "agromarket-firebase-fecb8",
+        storageBucket: "agromarket-firebase-fecb8.firebasestorage.app",
+        messagingSenderId: "386570757542",
+        appId: "1:386570757542:web:695419d3a17d86cf7f1b67"
+      });
+    }
+
+    var authApp = firebase.auth();
+    var dbApp = firebase.firestore();
+
+    async function iniciarSesionAhora() {
+      var msg = document.getElementById("mensaje");
+      var btn = document.getElementById("btnIngresar");
+      var correo = document.getElementById("correo").value.trim();
+      var password = document.getElementById("password").value;
+
+      if (!correo || !password) {
+        msg.textContent = "Por favor escribe tu correo y contrasena.";
+        msg.style.display = "block";
+        return;
+      }
+
+      msg.style.display = "none";
+      btn.disabled = true;
+      btn.textContent = "Ingresando...";
+
+      try {
+        var cred = await authApp.signInWithEmailAndPassword(correo, password);
+        var doc = await dbApp.collection("usuarios").doc(cred.user.uid).get({ source: "server" });
+
+        if (!doc.exists || !doc.data().activo) {
+          await authApp.signOut();
+          throw new Error("Usuario inactivo o sin perfil registrado en Firestore.");
+        }
+
+        var rol = doc.data().rol;
+        if (rol === "admin") window.location.href = "/admin/dashboard.html";
+        else if (rol === "repartidor") window.location.href = "/repartidor/entregas.html";
+        else window.location.href = "/catalogo.html";
+      } catch (error) {
+        msg.textContent = error.message;
+        msg.style.display = "block";
+        btn.disabled = false;
+        btn.textContent = "Ingresar";
+      }
+    }
+  </script>
+</body>
+</html>

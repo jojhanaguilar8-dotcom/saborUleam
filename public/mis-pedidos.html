@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mis Pedidos - Sabor ULEAM</title>
+  <link rel="stylesheet" href="/css/style.css?v=120">
+</head>
+<body>
+  <nav class="navbar">
+    <h1>Sabor ULEAM</h1>
+    <div class="nav-links">
+      <a href="/catalogo.html">Catálogo</a>
+      <a href="/carrito.html">Carrito</a>
+      <a href="/mis-pedidos.html">Mis Pedidos</a>
+      <a href="#" onclick="authService.logout()">Salir</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2 style="margin-bottom: 1rem; color: var(--verde-oscuro);">Pedido Actual en Curso</h2>
+    <div id="seccionPedidoActual" style="margin-bottom: 2.5rem;">Cargando pedido activo...</div>
+
+    <h2 style="margin-bottom: 1rem;">Historial de Pedidos Anteriores</h2>
+    <div id="listaHistorial">Cargando historial...</div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="/js/firebase-config.js?v=85"></script>
+  <script src="/js/auth.js?v=999"></script>
+  <script src="/js/db.js?v=999"></script>
+
+  <script>
+    authService.protegerPagina(["cliente"]).then(async (perfil) => {
+      const snap = await db.collection("pedidos").where("clienteId", "==", perfil.uid).get();
+      const contActual = document.getElementById("seccionPedidoActual");
+      const contHistorial = document.getElementById("listaHistorial");
+
+      if (snap.empty) {
+        contActual.innerHTML = '<div class="card">No tienes ningún pedido en curso en este momento.</div>';
+        contHistorial.innerHTML = '<div class="card">Aún no tienes pedidos anteriores.</div>';
+        return;
+      }
+
+      const todos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      todos.sort((a, b) => (b.fechaCreacion?.seconds || 0) - (a.fechaCreacion?.seconds || 0));
+
+      const activos = todos.filter(p => p.estado !== "entregado" && p.estado !== "cancelado");
+      const historial = todos.filter(p => p.estado === "entregado" || p.estado === "cancelado");
+
+      if (activos.length === 0) {
+        contActual.innerHTML = '<div class="card">No tienes pedidos activos en este momento. <a href="/catalogo.html" style="color:var(--verde-medio); font-weight:bold;">Ir al catálogo</a></div>';
+      } else {
+        contActual.innerHTML = activos.map(p => {
+          const codigo = p.id.slice(0, 6).toUpperCase();
+          const payload = encodeURIComponent(`AGRO|${p.id}|${p.clienteId}`);
+          return `
+            <div class="card" style="border-left: 6px solid var(--verde-medio); background: #f0fdf4;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1.5rem;">
+                <div style="flex:1; min-width:250px;">
+                  <div style="display:flex; align-items:center; gap:0.8rem; margin-bottom:0.5rem;">
+                    <h3>Pedido #${codigo}</h3>
+                    <span class="badge badge-${p.estado}">${p.estado.replace('_', ' ')}</span>
+                  </div>
+                  <p><strong>Repartidor:</strong> ${p.repartidorNombre || 'Asignando...'}</p>
+                  <p><strong>Entrega:</strong> ${p.zonaNombre} - ${p.direccion}</p>
+                  <p><strong>Productos:</strong> ${p.items.map(i => `${i.cantidad}x ${i.nombre}`).join(", ")}</p>
+                  <p style="font-size:1.15rem; font-weight:bold; color:var(--verde-oscuro); margin-top:0.5rem;">
+                    Total a pagar: $${Number(p.total).toFixed(2)} (${p.pago?.metodo})
+                  </p>
+                  <div style="margin-top:1rem;">
+                    <a href="/pedido-detalle.html?id=${p.id}" class="btn btn-primary">Ver Comprobante Completo</a>
+                  </div>
+                </div>
+                <div style="text-align:center; background:white; padding:0.8rem; border-radius:8px; border:1px solid #d1d5db;">
+                  <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${payload}" alt="QR Entrega">
+                  <p style="font-size:0.85rem; font-weight:bold; margin-top:0.4rem;">Código: ${codigo}</p>
+                  <p style="font-size:0.75rem; color:var(--gris);">Muestra este QR al repartidor</p>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      if (historial.length === 0) {
+        contHistorial.innerHTML = '<div class="card">No tienes pedidos anteriores finalizados.</div>';
+      } else {
+        contHistorial.innerHTML = historial.map(p => `
+          <div class="card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div>
+              <h3>Pedido #${p.id.slice(0, 6).toUpperCase()}</h3>
+              <p style="color: var(--gris); font-size: 0.9rem;">Zona: ${p.zonaNombre} • Pago: ${p.pago?.metodo}</p>
+              <p style="font-weight: bold; margin-top: 0.3rem;">Total: $${Number(p.total).toFixed(2)}</p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 1rem;">
+              <span class="badge badge-${p.estado}">${p.estado.replace('_', ' ')}</span>
+              <a href="/pedido-detalle.html?id=${p.id}" class="btn btn-info">Ver Detalle</a>
+            </div>
+          </div>
+        `).join("");
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registro - Sabor ULEAM</title>
+  <link rel="stylesheet" href="/css/style.css?v=120">
+</head>
+<body>
+  <div class="auth-box">
+    <h2 style="color: var(--verde-oscuro); margin-bottom: 0.4rem;">Crear Cuenta • Sabor ULEAM</h2>
+    <p style="color: var(--gris); margin-bottom: 1.5rem; font-size: 0.9rem;">
+      Regístrate con tu correo institucional para pedir tu comida
+    </p>
+
+    <div id="mensaje" class="alerta"></div>
+
+    <form id="formRegistro">
+      <div class="form-group">
+        <label>Nombre Completo</label>
+        <input type="text" id="nombre" required>
+      </div>
+      <div class="form-group">
+        <label>Correo Institucional (@uleam.edu.ec)</label>
+        <input type="email" id="correo" required>
+      </div>
+      <div class="form-group">
+        <label>Teléfono / WhatsApp</label>
+        <input type="tel" id="telefono" required>
+      </div>
+      <div class="form-group">
+        <label>Contraseña (mínimo 6 caracteres)</label>
+        <input type="password" id="password" minlength="6" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Registrarme</button>
+    </form>
+
+    <p style="margin-top: 1.2rem; text-align: center; font-size: 0.9rem;">
+      ¿Ya tienes cuenta? <a href="/login.html" style="color: var(--verde-medio); font-weight: bold;">Inicia sesión</a>
+    </p>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    if (!firebase.apps.length) {
+      firebase.initializeApp({
+        apiKey: "AIzaSyAfY-FQ-kXpfVi_W08zYjSlb46B-_mjR3o",
+        authDomain: "agromarket-firebase-fecb8.firebaseapp.com",
+        projectId: "agromarket-firebase-fecb8",
+        storageBucket: "agromarket-firebase-fecb8.firebasestorage.app",
+        messagingSenderId: "386570757542",
+        appId: "1:386570757542:web:695419d3a17d86cf7f1b67"
+      });
+    }
+
+    const authApp = firebase.auth();
+    const dbApp = firebase.firestore();
+
+    document.getElementById("formRegistro").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("mensaje");
+      msg.style.display = "none";
+
+      try {
+        const nombre = document.getElementById("nombre").value.trim();
+        const correo = document.getElementById("correo").value.trim().toLowerCase();
+        const telefono = document.getElementById("telefono").value.trim();
+        const password = document.getElementById("password").value;
+
+        if (!correo.endsWith("@uleam.edu.ec")) {
+          throw new Error("Solo se permiten correos institucionales (@uleam.edu.ec)");
+        }
+
+        const cred = await authApp.createUserWithEmailAndPassword(correo, password);
+        await dbApp.collection("usuarios").doc(cred.user.uid).set({
+          uid: cred.user.uid,
+          nombre: nombre,
+          correo: correo,
+          telefono: telefono,
+          rol: "cliente",
+          activo: true,
+          fechaRegistro: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        msg.className = "alerta alerta-exito";
+        msg.textContent = "Registro exitoso. Redirigiendo al menú...";
+        msg.style.display = "block";
+        setTimeout(() => window.location.href = "/catalogo.html", 1200);
+      } catch (error) {
+        msg.className = "alerta alerta-error";
+        msg.textContent = error.message;
+        msg.style.display = "block";
+      }
+    });
+  </script>
+</body>
+</html>

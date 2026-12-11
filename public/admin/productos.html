@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestión del Menú - Sabor ULEAM</title>
+  <link rel="stylesheet" href="/css/style.css?v=125">
+</head>
+<body>
+  <nav class="navbar">
+    <h1>Admin • Gestión del Menú</h1>
+    <div class="nav-links">
+      <a href="/admin/dashboard.html">Inicio</a>
+      <a href="/admin/pedidos.html">Pedidos</a>
+      <a href="/admin/productos.html">Platos / Menú</a>
+      <a href="/admin/zonas.html">Zonas</a>
+      <a href="/admin/usuarios.html">Usuarios</a>
+      <a href="#" onclick="authService.logout()">Salir</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="card" style="border-left: 6px solid var(--verde-oscuro);">
+      <h3 style="color: var(--verde-oscuro); margin-bottom: 0.4rem;">1. Armar Menú del Día Automáticamente</h3>
+      <p style="color: var(--gris); font-size: 0.9rem; margin-bottom: 1rem;">
+        Ingresa la sopa y el segundo del día. El sistema creará y publicará automáticamente <strong>Solo Sopa</strong>, <strong>Solo Segundo</strong> y el combo <strong>Almuerzo Completo</strong>.
+      </p>
+
+      <form id="formMenuDia" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
+        <div class="form-group">
+          <label>Nombre de la Sopa del Día</label>
+          <input type="text" id="sopaNombre" placeholder="Ej. Sopa de Queso con Choclo" required>
+        </div>
+        <div class="form-group">
+          <label>¿Qué viene en la Sopa?</label>
+          <input type="text" id="sopaDesc" placeholder="Ej. Porción de sopa caliente, canguil y limón" required>
+        </div>
+        <div class="form-group">
+          <label>Precio Solo Sopa ($)</label>
+          <input type="number" id="sopaPrecio" step="0.01" min="0.50" value="1.50" required>
+        </div>
+
+        <div class="form-group">
+          <label>Nombre del Segundo del Día</label>
+          <input type="text" id="segundoNombre" placeholder="Ej. Seco de Pollo Criollo" required>
+        </div>
+        <div class="form-group">
+          <label>¿Qué viene en el Segundo?</label>
+          <input type="text" id="segundoDesc" placeholder="Ej. Arroz amarillo, presa de pollo, maduro y ensalada" required>
+        </div>
+        <div class="form-group">
+          <label>Precio Solo Segundo ($)</label>
+          <input type="number" id="segundoPrecio" step="0.01" min="0.50" value="2.25" required>
+        </div>
+
+        <div class="form-group">
+          <label>Precio Almuerzo Completo ($)</label>
+          <input type="number" id="almuerzoPrecio" step="0.01" min="1.00" value="3.00" required>
+        </div>
+        <div class="form-group">
+          <label>Jugo o Bebida Incluida en el Completo</label>
+          <input type="text" id="almuerzoJugo" placeholder="Ej. Vaso de jugo de mora natural" required>
+        </div>
+        <div class="form-group">
+          <label>Porciones Disponibles (Stock)</label>
+          <input type="number" id="menuStock" min="1" value="25" required>
+        </div>
+
+        <div class="form-group">
+          <label>Foto de la Sopa (Cloudinary)</label>
+          <input type="file" id="fotoSopa" accept="image/*" required>
+        </div>
+        <div class="form-group">
+          <label>Foto del Segundo / Almuerzo (Cloudinary)</label>
+          <input type="file" id="fotoSegundo" accept="image/*" required>
+        </div>
+
+        <div style="grid-column: 1 / -1;">
+          <button type="submit" id="btnGuardarMenuDia" class="btn btn-primary">Armar y Publicar Menú del Día (Crea las 3 opciones)</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card" style="border-left: 6px solid var(--verde-medio);">
+      <h3 style="color: var(--verde-medio); margin-bottom: 0.4rem;">2. Agregar Platos a la Carta</h3>
+      <p style="color: var(--gris); font-size: 0.9rem; margin-bottom: 1rem;">
+        Registra platos especiales detallando sus ingredientes y guarniciones.
+      </p>
+
+      <form id="formCarta" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem;">
+        <div class="form-group">
+          <label>Nombre del Plato</label>
+          <input type="text" id="cartaNombre" placeholder="Ej. Churrasco Completo" required>
+        </div>
+        <div class="form-group">
+          <label>Precio ($)</label>
+          <input type="number" id="cartaPrecio" step="0.01" min="0.25" required>
+        </div>
+        <div class="form-group">
+          <label>Porciones (Stock)</label>
+          <input type="number" id="cartaStock" min="1" required>
+        </div>
+        <div class="form-group" style="grid-column: 1 / -1;">
+          <label>¿Qué viene en este plato? (Detalle visible para el cliente)</label>
+          <input type="text" id="cartaDesc" placeholder="Ej. Filete de res a la plancha, 2 huevos fritos, papas fritas, arroz y ensalada" required>
+        </div>
+        <div class="form-group">
+          <label>Foto del Plato (Cloudinary)</label>
+          <input type="file" id="fotoCarta" accept="image/*" required>
+        </div>
+        <div style="grid-column: 1 / -1;">
+          <button type="submit" id="btnGuardarCarta" class="btn btn-info">Publicar Plato a la Carta</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card" style="border-left: 6px solid var(--verde-claro);">
+      <h3 style="color: var(--verde-oscuro); margin-bottom: 0.4rem;">3. Agregar Bebidas y Postres</h3>
+      <p style="color: var(--gris); font-size: 0.9rem; margin-bottom: 1rem;">
+        Registro rápido de bebidas y postres individuales.
+      </p>
+
+      <form id="formExtra" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+        <div class="form-group">
+          <label>Categoría</label>
+          <select id="extraCategoria" required>
+            <option value="Bebidas">Bebidas</option>
+            <option value="Postres">Postres</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Nombre</label>
+          <input type="text" id="extraNombre" placeholder="Ej. Jugo de Naranja, Tres Leches..." required>
+        </div>
+        <div class="form-group">
+          <label>Precio ($)</label>
+          <input type="number" id="extraPrecio" step="0.01" min="0.25" required>
+        </div>
+        <div class="form-group">
+          <label>Unidades Disponibles (Stock)</label>
+          <input type="number" id="extraStock" min="1" required>
+        </div>
+        <div class="form-group">
+          <label>Foto (Cloudinary)</label>
+          <input type="file" id="fotoExtra" accept="image/*" required>
+        </div>
+        <div style="grid-column: 1 / -1;">
+          <button type="submit" id="btnGuardarExtra" class="btn btn-warning">Publicar Bebida o Postre</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom: 1rem;">Menú Publicado Actualmente</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Foto</th>
+            <th>Plato y Contenido</th>
+            <th>Sección</th>
+            <th>Precio</th>
+            <th>Stock</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tablaProductos"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script src="/js/firebase-config.js?v=125"></script>
+  <script src="/js/auth.js?v=999"></script>
+  <script src="/js/db.js?v=999"></script>
+
+  <script>
+    async function cargarProductos() {
+      const snap = await db.collection("productos").get();
+      const tbody = document.getElementById("tablaProductos");
+      tbody.innerHTML = snap.docs.map(doc => {
+        const p = doc.data();
+        return `
+          <tr>
+            <td><img src="${p.imagenUrl}" style="width:55px; height:55px; object-fit:cover; border-radius:6px;"></td>
+            <td>
+              <strong>${p.nombre}</strong>
+              ${p.descripcion ? `<br><small style="color:var(--gris);">${p.descripcion}</small>` : ''}
+            </td>
+            <td><span class="badge badge-confirmado">${p.categoria}</span></td>
+            <td>$${Number(p.precio).toFixed(2)}</td>
+            <td><strong>${p.stock}</strong></td>
+            <td>
+              <button class="btn btn-info" onclick="sumarStock('${doc.id}', ${p.stock})">+5</button>
+              <button class="btn ${p.activo ? 'btn-warning' : 'btn-primary'}" onclick="toggleProd('${doc.id}', ${!p.activo})">
+                ${p.activo ? "Ocultar" : "Mostrar"}
+              </button>
+              <button class="btn btn-danger" onclick="eliminarProd('${doc.id}', '${p.nombre}')">Eliminar</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function sumarStock(id, actual) {
+      await db.collection("productos").doc(id).update({ stock: actual + 5 });
+      cargarProductos();
+    }
+
+    async function toggleProd(id, estado) {
+      await db.collection("productos").doc(id).update({ activo: estado });
+      cargarProductos();
+    }
+
+    async function eliminarProd(id, nombre) {
+      if (!confirm(`¿Eliminar "${nombre}" del menú?`)) return;
+      await db.collection("productos").doc(id).delete();
+      cargarProductos();
+    }
+
+    document.getElementById("formMenuDia").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnGuardarMenuDia");
+      btn.disabled = true;
+      btn.textContent = "Subiendo fotos y armando menú...";
+
+      try {
+        const sopaNombre = document.getElementById("sopaNombre").value.trim();
+        const sopaDesc = document.getElementById("sopaDesc").value.trim();
+        const sopaPrecio = Number(document.getElementById("sopaPrecio").value);
+
+        const segundoNombre = document.getElementById("segundoNombre").value.trim();
+        const segundoDesc = document.getElementById("segundoDesc").value.trim();
+        const segundoPrecio = Number(document.getElementById("segundoPrecio").value);
+
+        const almuerzoPrecio = Number(document.getElementById("almuerzoPrecio").value);
+        const almuerzoJugo = document.getElementById("almuerzoJugo").value.trim();
+        const stock = Number(document.getElementById("menuStock").value);
+
+        const urlSopa = await dbService.subirImagenCloudinary(document.getElementById("fotoSopa").files[0]);
+        const urlSegundo = await dbService.subirImagenCloudinary(document.getElementById("fotoSegundo").files[0]);
+
+        await db.collection("productos").add({
+          nombre: sopaNombre,
+          categoria: "Solo Sopa",
+          descripcion: sopaDesc,
+          precio: sopaPrecio,
+          stock: stock,
+          unidad: "Porción",
+          imagenUrl: urlSopa,
+          activo: true
+        });
+
+        await db.collection("productos").add({
+          nombre: segundoNombre,
+          categoria: "Solo Segundo",
+          descripcion: segundoDesc,
+          precio: segundoPrecio,
+          stock: stock,
+          unidad: "Porción",
+          imagenUrl: urlSegundo,
+          activo: true
+        });
+
+        await db.collection("productos").add({
+          nombre: "Almuerzo Completo (" + sopaNombre + " + " + segundoNombre + ")",
+          categoria: "Almuerzo Completo",
+          descripcion: "Incluye: " + sopaNombre + " + " + segundoNombre + " + " + almuerzoJugo + ".",
+          precio: almuerzoPrecio,
+          stock: stock,
+          unidad: "Menú",
+          imagenUrl: urlSegundo,
+          activo: true
+        });
+
+        e.target.reset();
+        await cargarProductos();
+        alert("¡Menú del día armado! Se publicaron automáticamente: Solo Sopa, Solo Segundo y Almuerzo Completo.");
+      } catch (err) {
+        alert("Error: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Armar y Publicar Menú del Día (Crea las 3 opciones)";
+      }
+    });
+
+    document.getElementById("formCarta").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnGuardarCarta");
+      btn.disabled = true;
+      btn.textContent = "Publicando plato...";
+
+      try {
+        const archivo = document.getElementById("fotoCarta").files[0];
+        const imagenUrl = await dbService.subirImagenCloudinary(archivo);
+
+        await db.collection("productos").add({
+          nombre: document.getElementById("cartaNombre").value.trim(),
+          categoria: "Platos a la Carta",
+          descripcion: document.getElementById("cartaDesc").value.trim(),
+          precio: Number(document.getElementById("cartaPrecio").value),
+          stock: Number(document.getElementById("cartaStock").value),
+          unidad: "Porción",
+          imagenUrl: imagenUrl,
+          activo: true
+        });
+
+        e.target.reset();
+        cargarProductos();
+        alert("Plato a la carta publicado correctamente.");
+      } catch (err) {
+        alert("Error: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Publicar Plato a la Carta";
+      }
+    });
+
+    document.getElementById("formExtra").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnGuardarExtra");
+      btn.disabled = true;
+      btn.textContent = "Publicando...";
+
+      try {
+        const archivo = document.getElementById("fotoExtra").files[0];
+        const imagenUrl = await dbService.subirImagenCloudinary(archivo);
+
+        await db.collection("productos").add({
+          nombre: document.getElementById("extraNombre").value.trim(),
+          categoria: document.getElementById("extraCategoria").value,
+          descripcion: "",
+          precio: Number(document.getElementById("extraPrecio").value),
+          stock: Number(document.getElementById("extraStock").value),
+          unidad: "Unidad",
+          imagenUrl: imagenUrl,
+          activo: true
+        });
+
+        e.target.reset();
+        cargarProductos();
+        alert("Bebida o postre publicado correctamente.");
+      } catch (err) {
+        alert("Error: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Publicar Bebida o Postre";
+      }
+    });
+
+    authService.protegerPagina(["admin"]).then(() => cargarProductos());
+  </script>
+</body>
+</html>

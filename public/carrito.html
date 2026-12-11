@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carrito - Sabor ULEAM</title>
+  <link rel="stylesheet" href="/css/style.css?v=120">
+</head>
+<body>
+  <nav class="navbar">
+    <h1>Sabor ULEAM</h1>
+    <div class="nav-links">
+      <a href="/catalogo.html">Catálogo</a>
+      <a href="/carrito.html">Carrito</a>
+      <a href="/mis-pedidos.html">Mis Pedidos</a>
+      <a href="#" onclick="authService.logout()">Salir</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2 style="margin-bottom: 1rem;">Tu Carrito de Compras</h2>
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>Precio Unit.</th>
+            <th>Cantidad</th>
+            <th>Subtotal</th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody id="tablaCarrito"></tbody>
+      </table>
+
+      <div style="text-align: right; margin-top: 1.5rem;">
+        <h3>Total Productos: $<span id="totalCarrito">0.00</span></h3>
+        <div style="margin-top: 1rem; display: flex; justify-content: flex-end; gap: 1rem;">
+          <a href="/catalogo.html" class="btn btn-info">Seguir Comprando</a>
+          <a href="/checkout.html" id="btnCheckout" class="btn btn-primary">Proceder al Pago</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="/js/firebase-config.js?v=32"></script>
+  <script src="/js/auth.js?v=999"></script>
+  <script src="/js/db.js?v=999"></script>
+
+  <script>
+    function cargarCarrito() {
+      const carrito = JSON.parse(localStorage.getItem("carrito_agro") || "[]");
+      const tbody = document.getElementById("tablaCarrito");
+      const btn = document.getElementById("btnCheckout");
+      
+      if (carrito.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">Tu carrito está vacío.</td></tr>';
+        document.getElementById("totalCarrito").textContent = "0.00";
+        btn.style.display = "none";
+        return;
+      }
+
+      btn.style.display = "inline-block";
+      let total = 0;
+
+      tbody.innerHTML = carrito.map((item, idx) => {
+        const sub = item.precio * item.cantidad;
+        total += sub;
+        return `
+          <tr>
+            <td>${item.nombre}</td>
+            <td>$${item.precio.toFixed(2)}</td>
+            <td>
+              <button class="btn" onclick="cambiarCant(${idx}, -1)">-</button>
+              <strong style="margin: 0 0.6rem;">${item.cantidad}</strong>
+              <button class="btn" onclick="cambiarCant(${idx}, 1)">+</button>
+            </td>
+            <td>$${sub.toFixed(2)}</td>
+            <td><button class="btn btn-danger" onclick="eliminarItem(${idx})">Quitar</button></td>
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("totalCarrito").textContent = total.toFixed(2);
+    }
+
+    function cambiarCant(idx, delta) {
+      const carrito = JSON.parse(localStorage.getItem("carrito_agro") || "[]");
+      carrito[idx].cantidad += delta;
+      if (carrito[idx].cantidad <= 0) carrito.splice(idx, 1);
+      localStorage.setItem("carrito_agro", JSON.stringify(carrito));
+      cargarCarrito();
+    }
+
+    function eliminarItem(idx) {
+      const carrito = JSON.parse(localStorage.getItem("carrito_agro") || "[]");
+      carrito.splice(idx, 1);
+      localStorage.setItem("carrito_agro", JSON.stringify(carrito));
+      cargarCarrito();
+    }
+
+    authService.protegerPagina(["cliente"]).then(() => cargarCarrito());
+  </script>
+</body>
+</html>

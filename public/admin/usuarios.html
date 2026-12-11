@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Usuarios y Roles - Sabor ULEAM</title>
+  <link rel="stylesheet" href="/css/style.css?v=120">
+</head>
+<body>
+  <nav class="navbar">
+    <h1>Admin • Usuarios y Roles</h1>
+    <div class="nav-links">
+      <a href="/admin/dashboard.html">Inicio</a>
+      <a href="/admin/pedidos.html">Pedidos</a>
+      <a href="/admin/productos.html">Productos</a>
+      <a href="/admin/zonas.html">Zonas</a>
+      <a href="/admin/usuarios.html">Usuarios</a>
+      <a href="#" onclick="authService.logout()">Salir</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2 style="margin-bottom: 1rem;">Gestión de Roles</h2>
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Correo</th>
+            <th>Rol Actual</th>
+            <th>Estado</th>
+            <th>Cambiar Rol</th>
+          </tr>
+        </thead>
+        <tbody id="tablaUsuarios"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="/js/firebase-config.js?v=32"></script>
+  <script src="/js/auth.js?v=999"></script>
+  <script src="/js/db.js?v=999"></script>
+
+  <script>
+    async function cargarUsuarios() {
+      const snap = await db.collection("usuarios").get();
+      const tbody = document.getElementById("tablaUsuarios");
+      tbody.innerHTML = snap.docs.map(doc => {
+        const u = doc.data();
+        const rol = String(u.rol || "").trim().toLowerCase();
+        return `
+          <tr>
+            <td>${u.nombre || ""}</td>
+            <td>${u.correo || ""}</td>
+            <td><strong>${rol.toUpperCase()}</strong></td>
+            <td>${u.activo ? "Activo" : "Inactivo"}</td>
+            <td>
+              <select onchange="cambiarRol('${doc.id}', this.value)" style="width:auto;">
+                <option value="cliente" ${rol === 'cliente' ? 'selected' : ''}>Cliente</option>
+                <option value="repartidor" ${rol === 'repartidor' ? 'selected' : ''}>Repartidor</option>
+                <option value="admin" ${rol === 'admin' ? 'selected' : ''}>Admin</option>
+              </select>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function cambiarRol(uid, nuevoRol) {
+      try {
+        await db.collection("usuarios").doc(uid).update({ rol: nuevoRol });
+        alert("Rol actualizado correctamente.");
+        cargarUsuarios();
+      } catch (err) {
+        alert("No se pudo cambiar el rol: " + err.message);
+      }
+    }
+
+    authService.protegerPagina(["admin"]).then(() => cargarUsuarios());
+  </script>
+</body>
+</html>

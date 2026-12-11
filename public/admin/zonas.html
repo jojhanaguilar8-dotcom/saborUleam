@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zonas Delivery - Sabor ULEAM</title>
+  <link rel="stylesheet" href="/css/style.css?v=120">
+</head>
+<body>
+  <nav class="navbar">
+    <h1>Admin • Zonas de Entrega</h1>
+    <div class="nav-links">
+      <a href="/admin/dashboard.html">Inicio</a>
+      <a href="/admin/pedidos.html">Pedidos</a>
+      <a href="/admin/productos.html">Platos / Menú</a>
+      <a href="/admin/zonas.html">Zonas</a>
+      <a href="/admin/usuarios.html">Usuarios</a>
+      <a href="#" onclick="authService.logout()">Salir</a>
+    </div>
+  </nav>
+
+  <div class="container" style="max-width: 850px;">
+    <div class="card">
+      <h3 id="tituloFormZona" style="margin-bottom: 1rem;">Agregar Zona de Delivery</h3>
+      <form id="formZona" style="display: flex; gap: 0.8rem; flex-wrap: wrap;">
+        <input type="hidden" id="zonaEditId">
+        <input type="text" id="nombreZona" placeholder="Ej. Campus Matriz ULEAM, Facultad de Ingeniería..." style="flex: 2; min-width: 220px;" required>
+        <input type="number" id="costoZona" step="0.01" min="0" placeholder="Costo ($)" style="flex: 1; min-width: 110px;" required>
+        <button type="submit" id="btnGuardarZona" class="btn btn-primary">Agregar</button>
+        <button type="button" id="btnCancelarEdicion" class="btn btn-danger" style="display: none;" onclick="cancelarEdicion()">Cancelar</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>Campus / Zona</th>
+            <th>Costo Envío</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tablaZonas"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="/js/firebase-config.js?v=110"></script>
+  <script src="/js/auth.js?v=999"></script>
+  <script src="/js/db.js?v=999"></script>
+
+  <script>
+    let zonasLista = [];
+
+    async function cargarZonas() {
+      const snap = await db.collection("zonas_delivery").get();
+      const tbody = document.getElementById("tablaZonas");
+      zonasLista = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      tbody.innerHTML = zonasLista.map(z => `
+        <tr>
+          <td><strong>${z.nombre}</strong></td>
+          <td>$${Number(z.costo).toFixed(2)}</td>
+          <td>${z.activa ? "Activa" : "Inactiva"}</td>
+          <td style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+            <button class="btn btn-warning" onclick="prepararEdicion('${z.id}')">Editar</button>
+            <button class="btn ${z.activa ? 'btn-info' : 'btn-primary'}" onclick="toggleZona('${z.id}', ${!z.activa})">
+              ${z.activa ? "Desactivar" : "Activar"}
+            </button>
+            <button class="btn btn-danger" onclick="eliminarZona('${z.id}', '${z.nombre.replace(/'/g, "\\'")}')">Eliminar</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function prepararEdicion(id) {
+      const zona = zonasLista.find(z => z.id === id);
+      if (!zona) return;
+      document.getElementById("zonaEditId").value = zona.id;
+      document.getElementById("nombreZona").value = zona.nombre;
+      document.getElementById("costoZona").value = zona.costo;
+      document.getElementById("tituloFormZona").textContent = "Editar Zona de Delivery";
+      document.getElementById("btnGuardarZona").textContent = "Guardar Cambios";
+      document.getElementById("btnCancelarEdicion").style.display = "inline-block";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function cancelarEdicion() {
+      document.getElementById("formZona").reset();
+      document.getElementById("zonaEditId").value = "";
+      document.getElementById("tituloFormZona").textContent = "Agregar Zona de Delivery";
+      document.getElementById("btnGuardarZona").textContent = "Agregar";
+      document.getElementById("btnCancelarEdicion").style.display = "none";
+    }
+
+    async function toggleZona(id, estado) {
+      await db.collection("zonas_delivery").doc(id).update({ activa: estado });
+      cargarZonas();
+    }
+
+    async function eliminarZona(id, nombre) {
+      if (!confirm(`¿Seguro que deseas eliminar permanentemente la zona "${nombre}"?`)) return;
+      await db.collection("zonas_delivery").doc(id).delete();
+      if (document.getElementById("zonaEditId").value === id) cancelarEdicion();
+      cargarZonas();
+    }
+
+    document.getElementById("formZona").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById("zonaEditId").value;
+      const datos = {
+        nombre: document.getElementById("nombreZona").value.trim(),
+        costo: Number(document.getElementById("costoZona").value)
+      };
+
+      if (editId) {
+        await db.collection("zonas_delivery").doc(editId).update(datos);
+        alert("Zona actualizada correctamente.");
+        cancelarEdicion();
+      } else {
+        datos.activa = true;
+        await db.collection("zonas_delivery").add(datos);
+        e.target.reset();
+      }
+      cargarZonas();
+    });
+
+    authService.protegerPagina(["admin"]).then(() => cargarZonas());
+  </script>
+</body>
+</html>

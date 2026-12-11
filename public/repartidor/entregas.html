@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mis Entregas - Sabor ULEAM</title>
+  <link rel="stylesheet" href="/css/style.css?v=120">
+  <script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <h1>Repartidor • Sabor ULEAM</h1>
+    <div class="nav-links">
+      <a href="/repartidor/entregas.html">Mis Entregas</a>
+      <a href="#" onclick="authService.logout()">Salir</a>
+    </div>
+  </nav>
+
+  <div class="container" style="max-width: 750px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:1rem;">
+      <h2 id="saludoRep">Entregas Asignadas</h2>
+      <button id="btnAbrirEscaner" class="btn btn-primary" onclick="iniciarEscaner()">Escanear QR del Cliente</button>
+    </div>
+
+    <div id="alertaRep" class="alerta" style="margin-bottom:1rem;"></div>
+
+    <div id="panelEscaner" class="card" style="display:none; border: 2px solid var(--verde-medio); text-align:center;">
+      <h3 style="margin-bottom:0.5rem;">Escanea el código QR del cliente</h3>
+      <p style="font-size:0.85rem; color:var(--gris); margin-bottom:1rem;">Apunta la cámara al QR de la pantalla del cliente para confirmar su identidad y entregar el pedido.</p>
+      <div id="lectorQR" style="width:100%; max-width:350px; margin:0 auto;"></div>
+
+      <div style="margin-top:1.2rem; padding-top:1rem; border-top:1px solid #e5e7eb;">
+        <p style="font-size:0.85rem; margin-bottom:0.5rem;">¿Sin cámara? Ingresa el código corto de 6 letras del pedido:</p>
+        <div style="display:flex; gap:0.5rem; max-width:300px; margin:0 auto;">
+          <input type="text" id="codigoManual" placeholder="Ej. BMKXBF" maxlength="6" style="text-transform:uppercase;">
+          <button class="btn btn-info" onclick="validarManual()">Validar</button>
+        </div>
+      </div>
+
+      <button class="btn btn-danger" style="margin-top:1rem;" onclick="detenerEscaner()">Cerrar Escáner</button>
+    </div>
+
+    <div id="listaEntregas">Cargando entregas...</div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="/js/firebase-config.js?v=99"></script>
+  <script src="/js/auth.js?v=999"></script>
+  <script src="/js/db.js?v=999"></script>
+
+  <script>
+    let repUid = null;
+    let entregasCache = [];
+    let html5QrCode = null;
+
+    function mostrarAlerta(msg, esError = false) {
+      const a = document.getElementById("alertaRep");
+      a.className = esError ? "alerta alerta-error" : "alerta alerta-exito";
+      a.textContent = msg;
+      a.style.display = "block";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function linkWhatsApp(telefono, nombre, codigo, total) {
+      const telLimpio = (telefono || "").replace(/\D/g, "");
+      const telEcuador = telLimpio.startsWith("0") ? "593" + telLimpio.slice(1) : telLimpio;
+      const msg = encodeURIComponent(`Hola ${nombre}, soy tu repartidor de Sabor ULEAM. Voy en camino con tu pedido #${codigo} por un valor de $${Number(total || 0).toFixed(2)}.`);
+      return `https://wa.me/${telEcuador}?text=${msg}`;
+    }
+
+    function renderizarItems(p) {
+      const items = Array.isArray(p.items) ? p.items : [];
+      if (items.length > 0) {
+        return items.map(i => {
+          const cant = Number(i.cantidad || 1);
+          const nom = i.nombre || i.productoNombre || "Plato";
+          return `<li><strong>${cant}x</strong> ${nom}</li>`;
+        }).join("");
+      }
+      if (p.detallePedido) {
+        return `<li>${p.detallePedido}</li>`;
+      }
+      return `<li><em>Sin detalle de platos registrado (revisa el campo "items" en Firestore).</em></li>`;
+    }
+
+    async function cargarEntregas() {
+      const cont = document.getElementById("listaEntregas");
+      try {
+        console.log("UID del repartidor:", repUid);
+        const snap = await db.collection("pedidos").where("repartidorId", "==", repUid).get();
+        console.log("Pedidos encontrados para repartidorId:", snap.size);
+
+        if (snap.empty) {
+          entregasCache = [];
+          cont.innerHTML = `<div class="card">No tienes entregas asignadas por el momento (UID: <code>${repUid}</code>). Revisa en Firestore que el pedido tenga <strong>repartidorId</strong> igual a este UID.</div>`;
+          return;
+        }
+
+        entregasCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        entregasCache.sort((a, b) => (b.fechaCreacion?.seconds || 0) - (a.fechaCreacion?.seconds || 0));
+
+        cont.innerHTML = entregasCache.map(p => {
+          const codigo = p.id.slice(0, 6).toUpperCase();
+          const listaPlatos = renderizarItems(p);
+          const estado = p.estado || "pendiente";
+
+          return `
+            <div class="card">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h3>Pedido #${codigo}</h3>
+                <span class="badge badge-${estado}">${estado.replace('_', ' ')}</span>
+              </div>
+              <p style="margin-top:0.5rem;"><strong>Cliente:</strong> ${p.clienteNombre || "Cliente"} (${p.clienteTelefono || "Sin teléfono"})</p>
+              <p><strong>Destino:</strong> ${p.zonaNombre || ""} - ${p.direccion || ""}</p>
+              <p><strong>Cobrar:</strong> $${Number(p.total || 0).toFixed(2)} (${p.pago?.metodo || "efectivo"})</p>
+
+              <div style="margin-top:0.8rem; padding:0.7rem; background:#fffbeb; border-left:4px solid var(--verde-medio); border-radius:4px;">
+                <strong>Detalle del Pedido a Entregar:</strong>
+                <ul style="margin:0.4rem 0 0 1.2rem; font-size:0.9rem;">
+                  ${listaPlatos}
+                </ul>
+              </div>
+
+              ${estado === 'en_camino' ? `
+                <div style="margin-top:1rem; display:flex; gap:0.8rem; flex-wrap:wrap;">
+                  <a href="${linkWhatsApp(p.clienteTelefono, p.clienteNombre, codigo, p.total)}" target="_blank" class="btn btn-info" style="flex:1;">
+                    Avisar por WhatsApp
+                  </a>
+                  <button class="btn btn-primary" style="flex:1;" onclick="iniciarEscaner()">
+                    Validar QR y Entregar
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join("");
+      } catch (err) {
+        console.error("Error cargarEntregas:", err);
+        cont.innerHTML = `<div class="card">Error al cargar entregas: ${err.message}</div>`;
+      }
+    }
+
+    async function iniciarEscaner() {
+      document.getElementById("panelEscaner").style.display = "block";
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode("lectorQR");
+      }
+      try {
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (textoLeido) => {
+            await detenerEscaner();
+            await procesarCodigoQR(textoLeido);
+          }
+        );
+      } catch (err) {
+        console.warn("Cámara no disponible:", err);
+      }
+    }
+
+    async function detenerEscaner() {
+      document.getElementById("panelEscaner").style.display = "none";
+      if (html5QrCode && html5QrCode.isScanning) {
+        try {
+          await html5QrCode.stop();
+        } catch (e) {}
+      }
+    }
+
+    async function validarManual() {
+      const cod = document.getElementById("codigoManual").value.trim().toUpperCase();
+      if (cod.length < 6) return mostrarAlerta("Ingresa las 6 letras del código del pedido.", true);
+      const pedido = entregasCache.find(p => p.id.slice(0, 6).toUpperCase() === cod && p.estado === "en_camino");
+      if (!pedido) return mostrarAlerta("No tienes ningún pedido en camino con ese código.", true);
+      await detenerEscaner();
+      await confirmarEntregaFinal(pedido);
+    }
+
+    async function procesarCodigoQR(texto) {
+      try {
+        let pedidoId = "";
+        let clienteId = "";
+        const limpio = texto.trim();
+
+        if (limpio.startsWith("AGRO|")) {
+          const partes = limpio.split("|");
+          pedidoId = partes[1] || "";
+          clienteId = partes[2] || "";
+        } else if (limpio.startsWith("{")) {
+          const datos = JSON.parse(limpio);
+          pedidoId = datos.pedidoId || "";
+          clienteId = datos.clienteId || "";
+        } else if (limpio.includes("PEDIDO:")) {
+          const match = limpio.match(/PEDIDO:([A-Z0-9]{6})/i);
+          if (match) {
+            const ped = entregasCache.find(p => p.id.slice(0, 6).toUpperCase() === match[1].toUpperCase());
+            if (ped) {
+              pedidoId = ped.id;
+              clienteId = ped.clienteId;
+            }
+          }
+        } else {
+          throw new Error("El código QR escaneado no pertenece a Sabor ULEAM.");
+        }
+
+        const pedido = entregasCache.find(p => p.id === pedidoId);
+        if (!pedido) {
+          throw new Error("Este pedido no está asignado a tu ruta o ya fue procesado.");
+        }
+        if (clienteId && pedido.clienteId !== clienteId) {
+          throw new Error("Alerta de seguridad: El cliente del QR no coincide con el titular del pedido.");
+        }
+        if (pedido.estado !== "en_camino") {
+          throw new Error(`Este pedido ya figura como '${pedido.estado}'.`);
+        }
+
+        await confirmarEntregaFinal(pedido);
+      } catch (err) {
+        mostrarAlerta(err.message, true);
+      }
+    }
+
+    async function confirmarEntregaFinal(pedido) {
+      try {
+        await dbService.cambiarEstadoPedido(pedido.id, "entregado");
+        await db.collection("pedidos").doc(pedido.id).update({
+          "pago.estadoPago": "pagado"
+        });
+        const codigo = pedido.id.slice(0, 6).toUpperCase();
+        mostrarAlerta(`¡Identidad verificada! Pedido #${codigo} de ${pedido.clienteNombre} marcado como ENTREGADO.`);
+        await cargarEntregas();
+      } catch (err) {
+        mostrarAlerta("Error al confirmar entrega: " + err.message, true);
+      }
+    }
+
+    authService.protegerPagina(["repartidor"]).then((perfil) => {
+      repUid = perfil.uid;
+      document.getElementById("saludoRep").textContent = `Hola, ${perfil.nombre}`;
+      cargarEntregas();
+    });
+  </script>
+</body>
+</html>
